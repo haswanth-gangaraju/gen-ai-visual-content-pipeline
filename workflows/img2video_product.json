@@ -1,0 +1,110 @@
+{
+  "workflow_name": "Image-to-Video Product Animation",
+  "description": "ComfyUI workflow for animating product stills into short video clips using AnimateDiff",
+  "version": "1.0.0",
+  "author": "Haswanth Varma Gangaraju",
+  "nodes": {
+    "1": {
+      "class_type": "CheckpointLoaderSimple",
+      "inputs": {
+        "ckpt_name": "sd_xl_base_1.0.safetensors"
+      },
+      "outputs": ["MODEL", "CLIP", "VAE"]
+    },
+    "2": {
+      "class_type": "LoraLoader",
+      "inputs": {
+        "lora_name": "product_lora_v1.safetensors",
+        "strength_model": 0.7,
+        "strength_clip": 0.7,
+        "model": ["1", 0],
+        "clip": ["1", 1]
+      },
+      "outputs": ["MODEL", "CLIP"]
+    },
+    "3": {
+      "class_type": "ADE_AnimateDiffLoaderWithContext",
+      "inputs": {
+        "model_name": "v3_sd15_mm.ckpt",
+        "beta_schedule": "sqrt_linear",
+        "motion_scale": 0.8,
+        "context_length": 16,
+        "context_overlap": 4,
+        "model": ["2", 0]
+      },
+      "outputs": ["MODEL"]
+    },
+    "4": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "input_product_still.png"
+      },
+      "outputs": ["IMAGE", "MASK"]
+    },
+    "5": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "smooth camera orbit around product, subtle lighting changes, professional product video, 4k quality",
+        "clip": ["2", 1]
+      },
+      "outputs": ["CONDITIONING"]
+    },
+    "6": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "static, frozen, blurry, low quality, jitter, unstable, flickering",
+        "clip": ["2", 1]
+      },
+      "outputs": ["CONDITIONING"]
+    },
+    "7": {
+      "class_type": "VAEEncode",
+      "inputs": {
+        "pixels": ["4", 0],
+        "vae": ["1", 2]
+      },
+      "outputs": ["LATENT"]
+    },
+    "8": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 42,
+        "steps": 25,
+        "cfg": 7.0,
+        "sampler_name": "euler",
+        "scheduler": "karras",
+        "denoise": 0.65,
+        "model": ["3", 0],
+        "positive": ["5", 0],
+        "negative": ["6", 0],
+        "latent_image": ["7", 0]
+      },
+      "outputs": ["LATENT"]
+    },
+    "9": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": ["8", 0],
+        "vae": ["1", 2]
+      },
+      "outputs": ["IMAGE"]
+    },
+    "10": {
+      "class_type": "VHS_VideoCombine",
+      "inputs": {
+        "frame_rate": 12,
+        "loop_count": 0,
+        "filename_prefix": "product_video",
+        "format": "video/h264-mp4",
+        "images": ["9", 0]
+      }
+    }
+  },
+  "metadata": {
+    "output_format": "MP4 H.264",
+    "target_fps": 12,
+    "num_frames": 16,
+    "use_case": "Product animation for social media and campaigns",
+    "motion_types": ["orbit", "zoom_in", "pan_left", "subtle_rotate"]
+  }
+}

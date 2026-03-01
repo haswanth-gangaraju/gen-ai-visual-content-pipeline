@@ -1,0 +1,100 @@
+{
+  "workflow_name": "Text-to-Image Product Photography",
+  "description": "ComfyUI workflow for generating product photography with LoRA fine-tuned models",
+  "version": "1.0.0",
+  "author": "Haswanth Varma Gangaraju",
+  "nodes": {
+    "1": {
+      "class_type": "CheckpointLoaderSimple",
+      "inputs": {
+        "ckpt_name": "sd_xl_base_1.0.safetensors"
+      },
+      "outputs": ["MODEL", "CLIP", "VAE"]
+    },
+    "2": {
+      "class_type": "LoraLoader",
+      "inputs": {
+        "lora_name": "product_lora_v1.safetensors",
+        "strength_model": 0.8,
+        "strength_clip": 0.8,
+        "model": ["1", 0],
+        "clip": ["1", 1]
+      },
+      "outputs": ["MODEL", "CLIP"]
+    },
+    "3": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "a professional product photograph, luxury watch on polished marble surface, soft studio lighting, shallow depth of field, 8k resolution, commercial photography",
+        "clip": ["2", 1]
+      },
+      "outputs": ["CONDITIONING"]
+    },
+    "4": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "blurry, low quality, distorted, watermark, text, oversaturated, underexposed, noise, artifacts",
+        "clip": ["2", 1]
+      },
+      "outputs": ["CONDITIONING"]
+    },
+    "5": {
+      "class_type": "EmptyLatentImage",
+      "inputs": {
+        "width": 1024,
+        "height": 1024,
+        "batch_size": 1
+      },
+      "outputs": ["LATENT"]
+    },
+    "6": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 42,
+        "steps": 30,
+        "cfg": 7.5,
+        "sampler_name": "euler_ancestral",
+        "scheduler": "karras",
+        "denoise": 1.0,
+        "model": ["2", 0],
+        "positive": ["3", 0],
+        "negative": ["4", 0],
+        "latent_image": ["5", 0]
+      },
+      "outputs": ["LATENT"]
+    },
+    "7": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": ["6", 0],
+        "vae": ["1", 2]
+      },
+      "outputs": ["IMAGE"]
+    },
+    "8": {
+      "class_type": "ImageUpscaleWithModel",
+      "inputs": {
+        "upscale_model_name": "4x-UltraSharp.pth",
+        "image": ["7", 0]
+      },
+      "outputs": ["IMAGE"]
+    },
+    "9": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "filename_prefix": "product_gen",
+        "images": ["8", 0]
+      }
+    }
+  },
+  "metadata": {
+    "target_resolution": "4096x4096",
+    "use_case": "Product photography for brand campaigns",
+    "lora_details": {
+      "base_model": "SDXL 1.0",
+      "training_steps": 3000,
+      "lora_rank": 32,
+      "dataset": "Product CGI renders + photographic references"
+    }
+  }
+}
